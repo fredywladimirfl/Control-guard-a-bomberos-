@@ -1,0 +1,701 @@
+{
+  "entities": {
+    "Station": {
+      "title": "Station",
+      "description": "Configuración del cuartel o compañía de bomberos gestionada por el capitán.",
+      "type": "object",
+      "properties": {
+        "stationId": {
+          "type": "string",
+          "description": "Identificador único del cuartel.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captainUid": {
+          "type": "string",
+          "description": "UID del capitán propietario del cuartel.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre oficial de la compañía o cuartel.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "companyCode": {
+          "type": "string",
+          "description": "Código corto de la compañía.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "minStaffDay": {
+          "type": "integer",
+          "description": "Dotación mínima requerida para guardia diurna."
+        },
+        "minStaffNight": {
+          "type": "integer",
+          "description": "Dotación mínima requerida para guardia nocturna."
+        },
+        "requireDriver": {
+          "type": "boolean",
+          "description": "Exigir al menos un maquinista habilitado por turno."
+        },
+        "requireOfficer": {
+          "type": "boolean",
+          "description": "Exigir al menos un oficial o mando por turno."
+        },
+        "guardDaysMode": {
+          "type": "string",
+          "description": "Días activos de guardia: sábados y domingos (sab_dom), viernes a domingo (vie_dom) o toda la semana (lun_dom).",
+          "enum": ["sab_dom", "vie_dom", "lun_dom"]
+        },
+        "guardStartDate": {
+          "type": "string",
+          "description": "Fecha oficial de inicio de guardias YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "defaultStartTime": {
+          "type": "string",
+          "description": "Hora de inicio habitual HH:MM para turnos de guardia.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "defaultEndTime": {
+          "type": "string",
+          "description": "Hora de término habitual HH:MM para turnos de guardia.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "seededDemo": {
+          "type": "boolean",
+          "description": "Indica si ya se cargó la dotación inicial de ejemplo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización en servidor."
+        }
+      },
+      "required": [
+        "stationId",
+        "captainUid",
+        "name",
+        "companyCode",
+        "minStaffDay",
+        "minStaffNight",
+        "requireDriver",
+        "requireOfficer",
+        "seededDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Volunteer": {
+      "title": "Volunteer",
+      "description": "Bombero voluntario perteneciente a la dotación del cuartel.",
+      "type": "object",
+      "properties": {
+        "volunteerId": {
+          "type": "string",
+          "description": "ID único del voluntario.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stationId": {
+          "type": "string",
+          "description": "ID del cuartel al que pertenece.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captainUid": {
+          "type": "string",
+          "description": "UID del capitán responsable.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Nombre completo del voluntario.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "badgeNumber": {
+          "type": "string",
+          "description": "Número de placa o registro.",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "rank": {
+          "type": "string",
+          "description": "Grado jerárquico en la compañía.",
+          "enum": ["Capitán", "Teniente", "Sargento", "Cabo", "Bombero Voluntario", "Bombero"]
+        },
+        "specialty": {
+          "type": "string",
+          "description": "Especialidad operativa principal.",
+          "enum": ["Maquinista", "Rescate", "MatPel", "Prehospitalaria", "Forestal", "General"]
+        },
+        "canDriveTruck": {
+          "type": "boolean",
+          "description": "Habilitado para conducir carro bomba o escala."
+        },
+        "availabilityPreference": {
+          "type": "string",
+          "description": "Preferencia habitual de turno.",
+          "enum": ["Cualquiera", "Diurno", "Nocturno", "Fines de semana"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado operativo del voluntario.",
+          "enum": ["Activo", "Licencia", "Reserva", "Liberado por salud"]
+        },
+        "maxShiftsPerMonth": {
+          "type": "integer",
+          "description": "Tope mensual recomendado de guardias."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Teléfono de contacto de emergencia.",
+          "maxLength": 30
+        },
+        "run": {
+          "type": "string",
+          "description": "Rol Único Nacional (RUN) del voluntario.",
+          "maxLength": 20
+        },
+        "companyRole": {
+          "type": "string",
+          "description": "Cargo oficial electo en la compañía para el período 2027.",
+          "enum": [
+            "Voluntario",
+            "Sin cargo",
+            "Director",
+            "Secretario(a)",
+            "Tesorero(a)",
+            "Capitán",
+            "Teniente 1°",
+            "Teniente de Máquina",
+            "Ayudante de Compañía",
+            "Instructor de Cadetes",
+            "Estandarte"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de registro en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización en servidor."
+        }
+      },
+      "required": [
+        "volunteerId",
+        "stationId",
+        "captainUid",
+        "fullName",
+        "badgeNumber",
+        "rank",
+        "specialty",
+        "canDriveTruck",
+        "availabilityPreference",
+        "status",
+        "maxShiftsPerMonth",
+        "phone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuardShift": {
+      "title": "GuardShift",
+      "description": "Turno de guardia diario (diurno o nocturno) con su dotación asignada.",
+      "type": "object",
+      "properties": {
+        "shiftId": {
+          "type": "string",
+          "description": "ID compuesto YYYY-MM-DD_turno.",
+          "minLength": 10,
+          "maxLength": 32,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}_(diurno|nocturno|guardia)$"
+        },
+        "stationId": {
+          "type": "string",
+          "description": "ID del cuartel.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captainUid": {
+          "type": "string",
+          "description": "UID del capitán responsable.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Fecha del turno en formato YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Mes de planificación YYYY-MM.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "shiftType": {
+          "type": "string",
+          "description": "Bloque horario de la guardia.",
+          "enum": ["diurno", "nocturno", "guardia"]
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Hora de inicio del turno HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Hora de término del turno HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "requiredStaff": {
+          "type": "integer",
+          "description": "Cantidad mínima de voluntarios para este turno."
+        },
+        "assignments": {
+          "type": "array",
+          "description": "Lista acotada de voluntarios asignados al turno (máximo 16)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Consignas o novedades operativas del turno.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización en servidor."
+        }
+      },
+      "required": [
+        "shiftId",
+        "stationId",
+        "captainUid",
+        "date",
+        "monthKey",
+        "shiftType",
+        "requiredStaff",
+        "assignments",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Absence": {
+      "title": "Absence",
+      "description": "Permiso, licencia o indisponibilidad declarada de un voluntario.",
+      "type": "object",
+      "properties": {
+        "absenceId": {
+          "type": "string",
+          "description": "ID único de la ausencia.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stationId": {
+          "type": "string",
+          "description": "ID del cuartel.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captainUid": {
+          "type": "string",
+          "description": "UID del capitán responsable.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "volunteerId": {
+          "type": "string",
+          "description": "ID del voluntario afectado.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "volunteerName": {
+          "type": "string",
+          "description": "Nombre del voluntario.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Fecha de inicio YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Fecha de término YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Mes principal YYYY-MM.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Motivo del permiso o ausencia.",
+          "enum": ["Laboral", "Médico", "Personal", "Comisión", "Capacitación"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Detalle adicional del permiso.",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado de aprobación por el capitán.",
+          "enum": ["Aprobado", "Pendiente", "Rechazado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización en servidor."
+        }
+      },
+      "required": [
+        "absenceId",
+        "stationId",
+        "captainUid",
+        "volunteerId",
+        "volunteerName",
+        "startDate",
+        "endDate",
+        "monthKey",
+        "reason",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Quartering": {
+      "title": "Quartering",
+      "description": "Acuartelamiento preventivo o general convocado por el capitán.",
+      "type": "object",
+      "properties": {
+        "quarteringId": {
+          "type": "string",
+          "description": "ID único del acuartelamiento.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stationId": {
+          "type": "string",
+          "description": "ID del cuartel.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captainUid": {
+          "type": "string",
+          "description": "UID del capitán responsable.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "description": "Tipo de acuartelamiento.",
+          "enum": ["Acuartelamiento Preventivo", "Acuartelamiento General"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado del acuartelamiento.",
+          "enum": ["Activo", "Finalizado", "Cancelado"]
+        },
+        "title": {
+          "type": "string",
+          "description": "Motivo o alerta operativa del acuartelamiento.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Fecha de inicio YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Fecha estimada de término YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Hora de citación HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "targetGroup": {
+          "type": "string",
+          "description": "Alcance de convocatoria.",
+          "enum": ["Toda la compañía", "Oficiales y Maquinistas", "Guardia reforzada"]
+        },
+        "requiredDrivers": {
+          "type": "integer",
+          "description": "Cantidad mínima de maquinistas requeridos."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Consignas, tenida o instrucciones.",
+          "maxLength": 500
+        },
+        "attendees": {
+          "type": "array",
+          "description": "Lista acotada de personal convocado (máximo 40)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización en servidor."
+        }
+      },
+      "required": [
+        "quarteringId",
+        "stationId",
+        "captainUid",
+        "type",
+        "status",
+        "title",
+        "startDate",
+        "endDate",
+        "startTime",
+        "targetGroup",
+        "requiredDrivers",
+        "notes",
+        "attendees",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceReport": {
+      "title": "AttendanceReport",
+      "description": "Parte oficial de asistencia generado por guardia, emergencia, academia o acuartelamiento.",
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "description": "ID único del parte de asistencia.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stationId": {
+          "type": "string",
+          "description": "ID del cuartel.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "captainUid": {
+          "type": "string",
+          "description": "UID del capitán responsable.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reportNumber": {
+          "type": "string",
+          "description": "Folio o correlativo del parte (ej. PA-2027-001).",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "activityType": {
+          "type": "string",
+          "description": "Tipo de acto del servicio.",
+          "enum": ["Guardia", "Emergencia", "Academia", "Acuartelamiento", "Citación / Reunión"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado del parte.",
+          "enum": ["Borrador", "Emitido"]
+        },
+        "title": {
+          "type": "string",
+          "description": "Descripción o clave del servicio.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "description": "Lugar o dirección del servicio.",
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "description": "Fecha del servicio YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Mes del parte YYYY-MM.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Hora de inicio HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Hora de término HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "officerInCharge": {
+          "type": "string",
+          "description": "Oficial a cargo del servicio.",
+          "maxLength": 100
+        },
+        "driverName": {
+          "type": "string",
+          "description": "Maquinista o conductor de guardia.",
+          "maxLength": 100
+        },
+        "unitCode": {
+          "type": "string",
+          "description": "Unidad o carro asistente (ej. B-6).",
+          "maxLength": 24
+        },
+        "notes": {
+          "type": "string",
+          "description": "Observaciones o novedades del parte.",
+          "maxLength": 500
+        },
+        "entries": {
+          "type": "array",
+          "description": "Detalle de asistencia por voluntario (máximo 40)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización en servidor."
+        }
+      },
+      "required": [
+        "reportId",
+        "stationId",
+        "captainUid",
+        "reportNumber",
+        "activityType",
+        "status",
+        "title",
+        "location",
+        "date",
+        "monthKey",
+        "startTime",
+        "endTime",
+        "officerInCharge",
+        "driverName",
+        "unitCode",
+        "notes",
+        "entries",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/stations/{stationId}": {
+      "schema": { "$ref": "#/entities/Station" },
+      "description": "Documento raíz de cada cuartel gestionado por su capitán."
+    },
+    "/stations/{stationId}/volunteers/{volunteerId}": {
+      "schema": { "$ref": "#/entities/Volunteer" },
+      "description": "Voluntarios registrados en el cuartel."
+    },
+    "/stations/{stationId}/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/GuardShift" },
+      "description": "Turnos de guardia diurnos y nocturnos del cuartel."
+    },
+    "/stations/{stationId}/absences/{absenceId}": {
+      "schema": { "$ref": "#/entities/Absence" },
+      "description": "Permisos y ausencias de voluntarios del cuartel."
+    },
+    "/stations/{stationId}/quarterings/{quarteringId}": {
+      "schema": { "$ref": "#/entities/Quartering" },
+      "description": "Acuartelamientos preventivos y generales del cuartel."
+    },
+    "/stations/{stationId}/attendanceReports/{reportId}": {
+      "schema": { "$ref": "#/entities/AttendanceReport" },
+      "description": "Partes oficiales de asistencia emitidos por la compañía."
+    }
+  }
+}

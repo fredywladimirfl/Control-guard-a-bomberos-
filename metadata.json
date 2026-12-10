@@ -1,0 +1,6 @@
+{
+  "name": "Cuartel de Guardia",
+  "description": "Sistema de planificación mensual de guardias para capitanes y dotaciones de bomberos voluntarios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

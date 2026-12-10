@@ -1,0 +1,549 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShiftId(id) {
+      return id is string && id.size() >= 10 && id.size() <= 32 && id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_(diurno|nocturno|guardia)$');
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTimeStr(t) {
+      return t is string && t.size() == 5 && t.matches('^[0-2][0-9]:[0-5][0-9]$');
+    }
+
+    function isValidMonthKey(m) {
+      return m is string && m.size() == 7 && m.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'fredywladimirfl@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isStationOwner(stationId) {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/stations/$(stationId)).data.captainUid == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // 2. Entity Validation Blueprints
+    function isValidStation(data, stationId) {
+      return data.keys().hasAll([
+        'stationId', 'captainUid', 'name', 'companyCode',
+        'minStaffDay', 'minStaffNight', 'requireDriver', 'requireOfficer',
+        'seededDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'stationId', 'captainUid', 'name', 'companyCode',
+        'minStaffDay', 'minStaffNight', 'requireDriver', 'requireOfficer',
+        'guardDaysMode', 'guardStartDate', 'defaultStartTime', 'defaultEndTime',
+        'seededDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.stationId == stationId &&
+      isValidId(data.stationId) &&
+      isValidId(data.captainUid) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.companyCode is string && data.companyCode.size() >= 1 && data.companyCode.size() <= 24 &&
+      data.minStaffDay is int && data.minStaffDay >= 1 && data.minStaffDay <= 20 &&
+      data.minStaffNight is int && data.minStaffNight >= 1 && data.minStaffNight <= 20 &&
+      data.requireDriver is bool &&
+      data.requireOfficer is bool &&
+      (!('guardDaysMode' in data) || data.guardDaysMode in ['sab_dom', 'vie_dom', 'lun_dom']) &&
+      (!('guardStartDate' in data) || isValidDateStr(data.guardStartDate)) &&
+      (!('defaultStartTime' in data) || isValidTimeStr(data.defaultStartTime)) &&
+      (!('defaultEndTime' in data) || isValidTimeStr(data.defaultEndTime)) &&
+      data.seededDemo is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidVolunteer(data, stationId, volunteerId) {
+      return data.keys().hasAll([
+        'volunteerId', 'stationId', 'captainUid', 'fullName', 'badgeNumber',
+        'rank', 'specialty', 'canDriveTruck', 'availabilityPreference',
+        'status', 'maxShiftsPerMonth', 'phone', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'volunteerId', 'stationId', 'captainUid', 'fullName', 'badgeNumber',
+        'rank', 'specialty', 'canDriveTruck', 'availabilityPreference',
+        'status', 'maxShiftsPerMonth', 'phone', 'run', 'companyRole', 'createdAt', 'updatedAt'
+      ]) &&
+      data.volunteerId == volunteerId &&
+      data.stationId == stationId &&
+      isValidId(data.volunteerId) &&
+      isValidId(data.stationId) &&
+      isValidId(data.captainUid) &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+      data.badgeNumber is string && data.badgeNumber.size() >= 1 && data.badgeNumber.size() <= 20 &&
+      data.badgeNumber.matches('^[A-Z0-9\\-]+$') &&
+      data.rank in ['Capitán', 'Teniente', 'Sargento', 'Cabo', 'Bombero Voluntario', 'Bombero'] &&
+      data.specialty in ['Maquinista', 'Rescate', 'MatPel', 'Prehospitalaria', 'Forestal', 'General'] &&
+      data.canDriveTruck is bool &&
+      data.availabilityPreference in ['Cualquiera', 'Diurno', 'Nocturno', 'Fines de semana'] &&
+      data.status in ['Activo', 'Licencia', 'Reserva', 'Liberado por salud'] &&
+      data.maxShiftsPerMonth is int && data.maxShiftsPerMonth >= 1 && data.maxShiftsPerMonth <= 31 &&
+      data.phone is string && data.phone.size() <= 30 &&
+      (!('run' in data) || (data.run is string && data.run.size() <= 20)) &&
+      (!('companyRole' in data) || data.companyRole in [
+        'Voluntario', 'Sin cargo', 'Director', 'Secretario(a)', 'Tesorero(a)', 'Capitán',
+        'Teniente 1°', 'Teniente de Máquina', 'Ayudante de Compañía',
+        'Instructor de Cadetes', 'Estandarte'
+      ]) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAssignmentItem(item) {
+      return item is map &&
+        item.keys().hasAll([
+          'volunteerId', 'fullName', 'badgeNumber', 'rank',
+          'specialty', 'canDriveTruck', 'confirmationStatus', 'roleInShift'
+        ]) &&
+        item.keys().hasOnly([
+          'volunteerId', 'fullName', 'badgeNumber', 'rank',
+          'specialty', 'canDriveTruck', 'confirmationStatus', 'roleInShift',
+          'attendanceStatus'
+        ]) &&
+        isValidId(item.volunteerId) &&
+        item.fullName is string && item.fullName.size() >= 2 && item.fullName.size() <= 80 &&
+        item.badgeNumber is string && item.badgeNumber.size() >= 1 && item.badgeNumber.size() <= 20 &&
+        item.rank in ['Capitán', 'Teniente', 'Sargento', 'Cabo', 'Bombero Voluntario', 'Bombero'] &&
+        item.specialty in ['Maquinista', 'Rescate', 'MatPel', 'Prehospitalaria', 'Forestal', 'General'] &&
+        item.canDriveTruck is bool &&
+        item.confirmationStatus in ['Confirmado', 'Pendiente', 'Reemplazo'] &&
+        item.roleInShift in ['Oficial a Cargo', 'Maquinista', 'Pitón / Rescate', 'Voluntario'] &&
+        (!('attendanceStatus' in item) || item.attendanceStatus in ['Pendiente', 'Presente', 'Ausente', 'Reemplazo']);
+    }
+
+    function isValidShift(data, stationId, shiftId) {
+      return data.keys().hasAll([
+        'shiftId', 'stationId', 'captainUid', 'date', 'monthKey',
+        'shiftType', 'requiredStaff', 'assignments', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'shiftId', 'stationId', 'captainUid', 'date', 'monthKey',
+        'shiftType', 'startTime', 'endTime', 'requiredStaff', 'assignments', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.shiftId == shiftId &&
+      data.stationId == stationId &&
+      isValidShiftId(data.shiftId) &&
+      isValidId(data.stationId) &&
+      isValidId(data.captainUid) &&
+      isValidDateStr(data.date) &&
+      isValidMonthKey(data.monthKey) &&
+      data.shiftType in ['diurno', 'nocturno', 'guardia'] &&
+      (!('startTime' in data) || isValidTimeStr(data.startTime)) &&
+      (!('endTime' in data) || isValidTimeStr(data.endTime)) &&
+      data.requiredStaff is int && data.requiredStaff >= 1 && data.requiredStaff <= 20 &&
+      data.assignments is list && data.assignments.size() <= 16 &&
+      (data.assignments.size() == 0 || isValidAssignmentItem(data.assignments[0])) &&
+      data.notes is string && data.notes.size() <= 500 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAbsence(data, stationId, absenceId) {
+      return data.keys().hasAll([
+        'absenceId', 'stationId', 'captainUid', 'volunteerId', 'volunteerName',
+        'startDate', 'endDate', 'monthKey', 'reason', 'notes', 'status',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'absenceId', 'stationId', 'captainUid', 'volunteerId', 'volunteerName',
+        'startDate', 'endDate', 'monthKey', 'reason', 'notes', 'status',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.absenceId == absenceId &&
+      data.stationId == stationId &&
+      isValidId(data.absenceId) &&
+      isValidId(data.stationId) &&
+      isValidId(data.captainUid) &&
+      isValidId(data.volunteerId) &&
+      data.volunteerName is string && data.volunteerName.size() >= 2 && data.volunteerName.size() <= 80 &&
+      isValidDateStr(data.startDate) &&
+      isValidDateStr(data.endDate) &&
+      data.endDate >= data.startDate &&
+      isValidMonthKey(data.monthKey) &&
+      data.reason in ['Laboral', 'Médico', 'Personal', 'Comisión', 'Capacitación'] &&
+      data.notes is string && data.notes.size() <= 300 &&
+      data.status in ['Aprobado', 'Pendiente', 'Rechazado'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidQuarteringAttendee(item) {
+      return item is map &&
+        item.keys().hasAll([
+          'volunteerId', 'fullName', 'badgeNumber', 'roleLabel', 'canDriveTruck', 'responseStatus'
+        ]) &&
+        item.keys().hasOnly([
+          'volunteerId', 'fullName', 'badgeNumber', 'roleLabel', 'canDriveTruck', 'responseStatus'
+        ]) &&
+        isValidId(item.volunteerId) &&
+        item.fullName is string && item.fullName.size() >= 2 && item.fullName.size() <= 80 &&
+        item.badgeNumber is string && item.badgeNumber.size() >= 1 && item.badgeNumber.size() <= 20 &&
+        item.roleLabel is string && item.roleLabel.size() >= 1 && item.roleLabel.size() <= 40 &&
+        item.canDriveTruck is bool &&
+        item.responseStatus in ['Convocado', 'Confirmado', 'En cuartel', 'No disponible'];
+    }
+
+    function isValidQuartering(data, stationId, quarteringId) {
+      return data.keys().hasAll([
+        'quarteringId', 'stationId', 'captainUid', 'type', 'status', 'title',
+        'startDate', 'endDate', 'startTime', 'targetGroup', 'requiredDrivers',
+        'notes', 'attendees', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'quarteringId', 'stationId', 'captainUid', 'type', 'status', 'title',
+        'startDate', 'endDate', 'startTime', 'targetGroup', 'requiredDrivers',
+        'notes', 'attendees', 'createdAt', 'updatedAt'
+      ]) &&
+      data.quarteringId == quarteringId &&
+      data.stationId == stationId &&
+      isValidId(data.quarteringId) &&
+      isValidId(data.stationId) &&
+      isValidId(data.captainUid) &&
+      data.type in ['Acuartelamiento Preventivo', 'Acuartelamiento General'] &&
+      data.status in ['Activo', 'Finalizado', 'Cancelado'] &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+      isValidDateStr(data.startDate) &&
+      isValidDateStr(data.endDate) &&
+      data.endDate >= data.startDate &&
+      data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+      data.targetGroup in ['Toda la compañía', 'Oficiales y Maquinistas', 'Guardia reforzada'] &&
+      data.requiredDrivers is int && data.requiredDrivers >= 0 && data.requiredDrivers <= 10 &&
+      data.notes is string && data.notes.size() <= 500 &&
+      data.attendees is list && data.attendees.size() <= 40 &&
+      (data.attendees.size() == 0 || isValidQuarteringAttendee(data.attendees[0])) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceReportEntry(item) {
+      return item is map &&
+        item.keys().hasAll([
+          'volunteerId', 'fullName', 'badgeNumber', 'roleLabel', 'attendance'
+        ]) &&
+        item.keys().hasOnly([
+          'volunteerId', 'fullName', 'badgeNumber', 'roleLabel', 'attendance'
+        ]) &&
+        isValidId(item.volunteerId) &&
+        item.fullName is string && item.fullName.size() >= 2 && item.fullName.size() <= 80 &&
+        item.badgeNumber is string && item.badgeNumber.size() >= 1 && item.badgeNumber.size() <= 20 &&
+        item.roleLabel is string && item.roleLabel.size() >= 1 && item.roleLabel.size() <= 40 &&
+        item.attendance in ['Presente', 'Ausente', 'Con permiso', 'Exento'];
+    }
+
+    function isValidAttendanceReport(data, stationId, reportId) {
+      return data.keys().hasAll([
+        'reportId', 'stationId', 'captainUid', 'reportNumber', 'activityType',
+        'status', 'title', 'location', 'date', 'monthKey', 'startTime', 'endTime',
+        'officerInCharge', 'driverName', 'unitCode', 'notes', 'entries',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'reportId', 'stationId', 'captainUid', 'reportNumber', 'activityType',
+        'status', 'title', 'location', 'date', 'monthKey', 'startTime', 'endTime',
+        'officerInCharge', 'driverName', 'unitCode', 'notes', 'entries',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.reportId == reportId &&
+      data.stationId == stationId &&
+      isValidId(data.reportId) &&
+      isValidId(data.stationId) &&
+      isValidId(data.captainUid) &&
+      data.reportNumber is string && data.reportNumber.size() >= 1 && data.reportNumber.size() <= 24 &&
+      data.activityType in ['Guardia', 'Emergencia', 'Academia', 'Acuartelamiento', 'Citación / Reunión'] &&
+      data.status in ['Borrador', 'Emitido'] &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+      data.location is string && data.location.size() <= 120 &&
+      isValidDateStr(data.date) &&
+      isValidMonthKey(data.monthKey) &&
+      isValidTimeStr(data.startTime) &&
+      isValidTimeStr(data.endTime) &&
+      data.officerInCharge is string && data.officerInCharge.size() <= 100 &&
+      data.driverName is string && data.driverName.size() <= 100 &&
+      data.unitCode is string && data.unitCode.size() <= 24 &&
+      data.notes is string && data.notes.size() <= 500 &&
+      data.entries is list && data.entries.size() <= 40 &&
+      (data.entries.size() == 0 || isValidAttendanceReportEntry(data.entries[0])) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Admins Registry (Read-only for admin verification; managed via console)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // Stations Collection
+    match /stations/{stationId} {
+      allow get: if isSignedIn() && isValidId(stationId) && (existing().captainUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().captainUid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(stationId) &&
+        isValidStation(incoming(), stationId) &&
+        incoming().captainUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(stationId) &&
+        isValidStation(incoming(), stationId) &&
+        (existing().captainUid == request.auth.uid || isAdmin()) &&
+        incoming().captainUid == existing().captainUid &&
+        incoming().stationId == existing().stationId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'companyCode', 'minStaffDay', 'minStaffNight',
+            'requireDriver', 'requireOfficer', 'guardDaysMode',
+            'guardStartDate', 'defaultStartTime', 'defaultEndTime', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['seededDemo', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(stationId);
+
+      // Subcollection: Volunteers
+      match /volunteers/{volunteerId} {
+        allow get: if isSignedIn() && isValidId(stationId) && isValidId(volunteerId) &&
+          (existing().captainUid == request.auth.uid || isStationOwner(stationId));
+        allow list: if isSignedIn() && (existing().captainUid == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(volunteerId) &&
+          isValidVolunteer(incoming(), stationId, volunteerId) &&
+          incoming().captainUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId);
+
+        allow update: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(volunteerId) &&
+          isValidVolunteer(incoming(), stationId, volunteerId) &&
+          incoming().captainUid == existing().captainUid &&
+          incoming().stationId == existing().stationId &&
+          incoming().volunteerId == existing().volunteerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId) &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'badgeNumber', 'rank', 'specialty', 'canDriveTruck',
+              'availabilityPreference', 'status', 'maxShiftsPerMonth', 'phone', 'run', 'companyRole', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(volunteerId) &&
+          isStationOwner(stationId);
+      }
+
+      // Subcollection: Guard Shifts
+      match /shifts/{shiftId} {
+        allow get: if isSignedIn() && isValidId(stationId) && isValidShiftId(shiftId) &&
+          (existing().captainUid == request.auth.uid || isStationOwner(stationId));
+        allow list: if isSignedIn() && (existing().captainUid == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidShiftId(shiftId) &&
+          isValidShift(incoming(), stationId, shiftId) &&
+          incoming().captainUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId);
+
+        allow update: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidShiftId(shiftId) &&
+          isValidShift(incoming(), stationId, shiftId) &&
+          incoming().captainUid == existing().captainUid &&
+          incoming().stationId == existing().stationId &&
+          incoming().shiftId == existing().shiftId &&
+          incoming().date == existing().date &&
+          incoming().monthKey == existing().monthKey &&
+          incoming().shiftType == existing().shiftType &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId) &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'assignments', 'requiredStaff', 'notes', 'startTime', 'endTime', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidShiftId(shiftId) &&
+          isStationOwner(stationId);
+      }
+
+      // Subcollection: Absences / Leave Requests
+      match /absences/{absenceId} {
+        allow get: if isSignedIn() && isValidId(stationId) && isValidId(absenceId) &&
+          (existing().captainUid == request.auth.uid || isStationOwner(stationId));
+        allow list: if isSignedIn() && (existing().captainUid == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(absenceId) &&
+          isValidAbsence(incoming(), stationId, absenceId) &&
+          incoming().captainUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId) &&
+          (
+            exists(/databases/$(database)/documents/stations/$(stationId)/volunteers/$(incoming().volunteerId)) ||
+            existsAfter(/databases/$(database)/documents/stations/$(stationId)/volunteers/$(incoming().volunteerId))
+          );
+
+        allow update: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(absenceId) &&
+          isValidAbsence(incoming(), stationId, absenceId) &&
+          incoming().captainUid == existing().captainUid &&
+          incoming().stationId == existing().stationId &&
+          incoming().absenceId == existing().absenceId &&
+          incoming().volunteerId == existing().volunteerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId) &&
+          (
+            isAdmin() ||
+            (
+              existing().status == 'Pendiente' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+            ) ||
+            (
+              existing().status == 'Aprobado' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['startDate', 'endDate', 'monthKey', 'reason', 'notes', 'status', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(absenceId) &&
+          isStationOwner(stationId);
+      }
+
+      // Subcollection: Quarterings (Acuartelamiento Preventivo y General)
+      match /quarterings/{quarteringId} {
+        allow get: if isSignedIn() && isValidId(stationId) && isValidId(quarteringId) &&
+          (existing().captainUid == request.auth.uid || isStationOwner(stationId));
+        allow list: if isSignedIn() && (existing().captainUid == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(quarteringId) &&
+          isValidQuartering(incoming(), stationId, quarteringId) &&
+          incoming().captainUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId);
+
+        allow update: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(quarteringId) &&
+          isValidQuartering(incoming(), stationId, quarteringId) &&
+          incoming().captainUid == existing().captainUid &&
+          incoming().stationId == existing().stationId &&
+          incoming().quarteringId == existing().quarteringId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId) &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'type', 'status', 'title', 'startDate', 'endDate', 'startTime',
+              'targetGroup', 'requiredDrivers', 'notes', 'attendees', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(quarteringId) &&
+          isStationOwner(stationId);
+      }
+
+      // Subcollection: Attendance Reports (Partes de Asistencia)
+      match /attendanceReports/{reportId} {
+        allow get: if isSignedIn() && isValidId(stationId) && isValidId(reportId) &&
+          (existing().captainUid == request.auth.uid || isStationOwner(stationId));
+        allow list: if isSignedIn() && (existing().captainUid == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(reportId) &&
+          isValidAttendanceReport(incoming(), stationId, reportId) &&
+          incoming().captainUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId);
+
+        allow update: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(reportId) &&
+          isValidAttendanceReport(incoming(), stationId, reportId) &&
+          incoming().captainUid == existing().captainUid &&
+          incoming().stationId == existing().stationId &&
+          incoming().reportId == existing().reportId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isStationOwner(stationId) &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'reportNumber', 'activityType', 'status', 'title', 'location',
+              'date', 'monthKey', 'startTime', 'endTime', 'officerInCharge',
+              'driverName', 'unitCode', 'notes', 'entries', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isSignedIn() &&
+          isValidId(stationId) &&
+          isValidId(reportId) &&
+          isStationOwner(stationId);
+      }
+    }
+  }
+}
